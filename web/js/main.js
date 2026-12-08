@@ -230,7 +230,7 @@ async function refreshBest() {
 
 function updateBest() {
   const b = app.best[app.difficulty.id];
-  $('stat-best').textContent = b ? fmtNum(b) : '—';
+  setFitText('stat-best', b ? fmtNum(b) : '—');
 }
 
 // ------------------------------------------------------------------- game
@@ -767,6 +767,21 @@ function toggleMusic() {
 
 // ------------------------------------------------------------------ HUD
 
+/** Set text and shrink the font until it fits its box (narrow phone panels). */
+function setFitText(id, text) {
+  const e = $(id);
+  if (e.textContent === text) return;
+  const grew = text.length !== e.textContent.length;
+  e.textContent = text;
+  if (!grew) return;
+  e.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(e).fontSize);
+  while (e.scrollWidth > e.clientWidth && size > 9) {
+    size -= 1;
+    e.style.fontSize = size + 'px';
+  }
+}
+
 let lastDanger = false;
 
 function updateHud(dt) {
@@ -775,8 +790,8 @@ function updateHud(dt) {
   // animated score counter
   const diff = g.score - app.displayScore;
   app.displayScore = Math.abs(diff) < 1 ? g.score : app.displayScore + diff * Math.min(1, dt / 120);
-  $('stat-score').textContent = fmtNum(app.displayScore);
-  $('stat-level').textContent = g.level >= app.cfg.levels ? `${g.level} MAX` : String(g.level);
+  setFitText('stat-score', fmtNum(app.displayScore));
+  setFitText('stat-level', g.level >= app.cfg.levels ? `${g.level} MAX` : String(g.level));
   $('stat-lines').textContent = String(g.lines);
   $('stat-time').textContent = fmtTime(g.timeMs);
   const lpl = g.diff.lines_per_level;
