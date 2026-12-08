@@ -124,23 +124,85 @@ function touchWanted() {
   return window.matchMedia('(pointer: coarse)').matches;
 }
 
+/**
+ * Responsive game layout. Three arrangements, chosen by screen shape:
+ *
+ * - classic: hold + stats left of the board, next queue right of it
+ *   (desktops, tablets, wide windows);
+ * - strip: on portrait phones the side panels would eat most of the
+ *   width, so hold | stats | next move into one row above the board;
+ * - touch-side: touch screens in landscape put the touch controls in two
+ *   thumb clusters at the screen edges instead of below the board. On short
+ *   screens (phones) the top bar also floats, giving the board the full height.
+ *
+ * The board cell size is the largest that fits; strip is used when it gives
+ * a clearly bigger board than classic.
+ */
 function layout() {
-  const touch = $('touch');
-  touch.hidden = !touchWanted();
-  const topbar = document.querySelector('.topbar').offsetHeight;
-  const touchH = touch.hidden ? 0 : touch.offsetHeight;
-  const availH = window.innerHeight - topbar - touchH - 28;
-  const availW = window.innerWidth - 16;
-  // Portrait screens get narrower side panels so the board can be larger.
-  const compact = window.innerWidth < 700 && window.innerWidth < window.innerHeight;
-  const pw = compact ? 3.1 : 4.4;
-  let cell = Math.floor(Math.min(availH / 20.6, (availW - 64) / (10 + 2 * pw + 1.2)));
-  cell = Math.max(12, Math.min(46, cell));
+  const body = document.body;
   const root = document.documentElement.style;
+  const touch = $('touch');
+  const wantTouch = touchWanted();
+  touch.hidden = !wantTouch;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const landscape = W > H;
+  const side = wantTouch && landscape;
+  const short = side && H < 560;
+  body.classList.toggle('touch-side', side);
+  body.classList.toggle('short', short);
+
+  // Thumb-cluster button size and the width each cluster reserves.
+  const tb = side ? Math.round(Math.max(46, Math.min(66, H * 0.13, W * 0.055))) : 54;
+  root.setProperty('--tb', tb + 'px');
+  const reserve = side ? 3 * tb + 2 * 8 + 24 : 0;
+
+  body.classList.remove('strip');
+  const topbar = short ? 0 : document.querySelector('.topbar').offsetHeight;
+  const touchH = wantTouch && !side ? touch.offsetHeight : 0;
+  const availH = H - topbar - touchH;
+  const clamp = (v) => Math.max(10, Math.min(46, Math.floor(v)));
+
+  // classic: wide side panels unless narrow ones give a bigger board
+  const classicCell = (w) => clamp(Math.min((availH - 28) / 20.6, (W - 2 * reserve - 16 - 64) / (10 + 2 * w + 1.2)));
+  const narrow = classicCell(3.1) > classicCell(4.4);
+  const pw = narrow ? 3.1 : 4.4;
+  const classic = classicCell(pw);
+
+  // strip (portrait only)
+  let mode = 'classic';
+  let cell = classic;
+  let stripCell = 0;
+  const stripNext = W < 400 ? 2 : 3;
+  if (!landscape && W < 600) {
+    // Width: hold (4.4 s) + next (4.4 s + 3.6 s per extra piece) + ~160 px of stats + gaps.
+    stripCell = Math.max(8, Math.min(16, Math.floor((W - 16 - 36 - 160) / (8.8 + 3.6 * (stripNext - 1)))));
+    const stripH = Math.max(62, stripCell * 2.6 + 26);
+    const strip = clamp(Math.min((availH - stripH - 30) / 20.2, (W - 22) / 10));
+    if (strip > classic) {
+      mode = 'strip';
+      cell = strip;
+    }
+  }
+
+  body.classList.toggle('strip', mode === 'strip');
+  body.classList.toggle('compact', mode === 'classic' && narrow);
   root.setProperty('--cell', cell + 'px');
   root.setProperty('--pw', pw);
-  document.body.classList.toggle('compact', compact);
-  renderer.resize(cell, compact);
+  root.setProperty('--reserve', reserve + 'px');
+  renderer.resize(cell, { pw, strip: mode === 'strip', stripCell, stripNext });
+
+  if (mode === 'strip') {
+    // Refine with the strip's real height now that it is laid out.
+    const row = document.querySelector('.stage .stats').offsetHeight;
+    const hold = document.querySelector('.panel-left .card').offsetHeight;
+    const stripH = Math.max(row, hold);
+    const refined = clamp(Math.min((availH - stripH - 30) / 20.2, (W - 22) / 10));
+    if (refined !== cell) {
+      root.setProperty('--cell', refined + 'px');
+      renderer.resize(refined, { pw, strip: true, stripCell, stripNext });
+    }
+  }
 }
 
 // ----------------------------------------------------------------- theme
@@ -540,7 +602,7 @@ function fillScores(body, list, highlight, compact) {
       tr.append(
         el('td', { class: 'num', text: String(s.lines) }),
         el('td', { class: 'num', text: String(s.level) }),
-        el('td', { class: 'num', text: fmtTime(s.duration_ms) }),
+        el('td', { class: 'num hide-xs', text: fmtTime(s.duration_ms) }),
         el('td', { class: 'hide-sm', text: new Date(s.date).toLocaleDateString() }),
       );
     } else tr.append(el('td', { class: 'num', text: String(s.level) }));
@@ -792,8 +854,8 @@ function updateHud(dt) {
   app.displayScore = Math.abs(diff) < 1 ? g.score : app.displayScore + diff * Math.min(1, dt / 120);
   setFitText('stat-score', fmtNum(app.displayScore));
   setFitText('stat-level', g.level >= app.cfg.levels ? `${g.level} MAX` : String(g.level));
-  $('stat-lines').textContent = String(g.lines);
-  $('stat-time').textContent = fmtTime(g.timeMs);
+  setFitText('stat-lines', String(g.lines));
+  setFitText('stat-time', fmtTime(g.timeMs));
   const lpl = g.diff.lines_per_level;
   const into = g.level >= app.cfg.levels ? lpl : g.lines - (g.level - g.startLevel) * lpl;
   $('stat-progress').style.width = `${Math.max(0, Math.min(100, (into / lpl) * 100))}%`;
@@ -896,6 +958,8 @@ function bindUi() {
   window.addEventListener('blur', () => pauseGame());
 
   window.addEventListener('resize', () => { layout(); renderer.resizeFx(); });
+  // iOS can report the new size a moment after rotating.
+  window.addEventListener('orientationchange', () => setTimeout(() => { layout(); renderer.resizeFx(); }, 300));
   input.bindTouch($('touch'));
 }
 

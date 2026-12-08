@@ -39,8 +39,8 @@
             <div class="progress" aria-hidden="true"><div class="progress-fill" id="stat-progress"></div></div>
           </div>
           <div class="stat"><span class="label">Lines</span><span class="value" id="stat-lines">0</span></div>
-          <div class="stat"><span class="label">Time</span><span class="value mono" id="stat-time">0:00</span></div>
-          <div class="stat"><span class="label">Best</span><span class="value" id="stat-best">—</span></div>
+          <div class="stat stat-time"><span class="label">Time</span><span class="value mono" id="stat-time">0:00</span></div>
+          <div class="stat stat-best"><span class="label">Best</span><span class="value" id="stat-best">—</span></div>
           <div class="diff-badge" id="stat-diff">Normal</div>
         </section>
       </aside>
@@ -62,14 +62,20 @@
       </aside>
     </main>
 
+    <!-- Touch controls: one row block under the board, or (landscape) two
+         thumb clusters at the left and right screen edges. -->
     <div id="touch" class="touch-controls" hidden>
-      <button type="button" data-action="hold" aria-label="Hold">HOLD</button>
-      <button type="button" data-action="left" aria-label="Left">◀</button>
-      <button type="button" data-action="softDrop" aria-label="Soft drop">▼</button>
-      <button type="button" data-action="right" aria-label="Right">▶</button>
-      <button type="button" data-action="rotateCCW" aria-label="Rotate left">⟲</button>
-      <button type="button" data-action="rotateCW" aria-label="Rotate right">⟳</button>
-      <button type="button" data-action="hardDrop" class="wide" aria-label="Hard drop">DROP</button>
+      <div class="touch-group touch-move">
+        <button type="button" data-action="hold" aria-label="Hold">HOLD</button>
+        <button type="button" data-action="left" aria-label="Left">◀</button>
+        <button type="button" data-action="softDrop" aria-label="Soft drop">▼</button>
+        <button type="button" data-action="right" aria-label="Right">▶</button>
+      </div>
+      <div class="touch-group touch-act">
+        <button type="button" data-action="rotateCCW" aria-label="Rotate left">⟲</button>
+        <button type="button" data-action="rotateCW" aria-label="Rotate right">⟳</button>
+        <button type="button" data-action="hardDrop" class="wide" aria-label="Hard drop">DROP</button>
+      </div>
     </div>
   </div>
 
@@ -130,7 +136,7 @@
       <h2 class="screen-title">🏆 Top <span id="top-n">10</span></h2>
       <div class="tabs" id="score-tabs" role="tablist"></div>
       <div class="table-wrap"><table class="scores">
-        <thead><tr><th>#</th><th>Name</th><th class="num">Score</th><th class="num">Lines</th><th class="num">Level</th><th class="num">Time</th><th class="hide-sm">Date</th></tr></thead>
+        <thead><tr><th>#</th><th>Name</th><th class="num">Score</th><th class="num">Lines</th><th class="num">Level</th><th class="num hide-xs">Time</th><th class="hide-sm">Date</th></tr></thead>
         <tbody id="scores-body"></tbody>
       </table></div>
       <button class="btn" type="button" data-back>Back</button>

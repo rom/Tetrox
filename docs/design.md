@@ -117,8 +117,19 @@ frosted translucent panels.
 * **Reduced motion**: honours `prefers-reduced-motion` on first start and can
   be toggled in the settings (no shake, no interpolation, near-static
   background, shorter countdown).
-* **Responsive**: the cell size is computed from the window; portrait phones
-  get narrower side panels and on-screen touch buttons.
+* **Responsive**: `layout()` in `main.js` computes the largest board cell
+  that fits and picks one of three arrangements (body classes):
+  * *classic* – hold and stats left of the board, next queue right of it,
+    with narrower panels (`.compact`) when that gives a bigger board;
+  * *strip* (`.strip`, portrait phones under 600 px) – hold | stats | next in
+    one row above the board, so the board gets almost the full width; the
+    renderer then draws hold/next horizontally;
+  * *thumb clusters* (`.touch-side`, touch screens in landscape) – the touch
+    buttons move to the left and right screen edges and the board gets the
+    full height; on low screens (`.short`) the top bar floats as well.
+
+  Menus adapt too: the high-score table drops columns on narrow screens and
+  the title screen compacts on low landscape screens.
 
 ## Audio design
 

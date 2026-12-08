@@ -260,7 +260,7 @@ html, body {
   margin: 0 auto;
 }
 .touch-controls button {
-  height: 54px;
+  height: clamp(44px, 7vh, 58px);
   border-radius: 14px;
   border: 1px solid var(--panel-border);
   background: var(--panel);
@@ -578,10 +578,137 @@ table.scoring td, table.scoring th { padding: 5px 14px; border-bottom: 1px solid
 }
 body.reduced-motion .logo span, body.reduced-motion .btn-big, body.reduced-motion .song-icon { animation: none; }
 
-/* compact portrait layout */
+/* ------------------------------------------------- responsive game layouts
+   layout() in main.js picks one and sets body classes:
+   .compact     classic layout with narrow side panels
+   .strip       narrow portrait: hold | stats | next in a row above the board
+   .touch-side  touch + landscape: thumb clusters at the screen edges
+   .short       (with .touch-side) low screens: the top bar floats */
+
+/* strip ------------------------------------------------------------------ */
+body.strip .stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "hold stats next" "board board board";
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-content: stretch;
+  gap: 6px;
+  padding: 2px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+body.strip .panel { display: contents; }
+body.strip .panel-left > .card:first-child { grid-area: hold; }
+body.strip .panel-right > .card:first-child { grid-area: next; }
+body.strip .song { display: none; }
+body.strip .board-wrap { grid-area: board; justify-self: center; padding: 3px; }
+body.strip .card { padding: 4px 6px; border-radius: 10px; }
+body.strip .card-title { font-size: 8.5px; letter-spacing: 0.15em; margin: 0 0 1px; }
+body.strip .stats {
+  grid-area: stats;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 6px;
+  align-content: center;
+}
+body.strip .stat-score { grid-column: 1 / -1; }
+body.strip .stat-best, body.strip .stats .diff-badge { display: none; }
+body.strip .stat .label { font-size: 8px; letter-spacing: 0.04em; }
+body.strip .stats { padding-left: 8px; padding-right: 8px; }
+body.strip .stat .value { font-size: 14px; }
+body.strip .stat-score .value { font-size: 19px; }
+body.strip .progress { height: 3px; margin-top: 2px; }
+
+/* compact classic --------------------------------------------------------- */
 body.compact .stat .value { font-size: 16px; }
 body.compact .stat-score .value { font-size: 18px; }
 body.compact .stat .label { font-size: 9px; letter-spacing: 0.08em; }
 body.compact .card-title { font-size: 9px; letter-spacing: 0.15em; }
 body.compact .diff-badge { font-size: 9px; padding: 2px 6px; }
 body.compact .board-wrap { padding: 3px; }
+
+/* touch-side: thumb clusters ---------------------------------------------- */
+body.touch-side .stage {
+  padding-left: var(--reserve);
+  padding-right: var(--reserve);
+}
+body.touch-side .touch-controls {
+  position: fixed;
+  inset: 0;
+  display: block;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+body.touch-side .touch-group {
+  position: absolute;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+  pointer-events: auto;
+}
+body.touch-side .touch-move {
+  left: calc(12px + env(safe-area-inset-left));
+  grid-template-columns: repeat(3, var(--tb));
+  grid-template-areas: "hold hold hold" "left soft right";
+}
+body.touch-side .touch-act {
+  right: calc(12px + env(safe-area-inset-right));
+  grid-template-columns: repeat(2, calc(var(--tb) * 1.2));
+  grid-template-areas: "ccw cw" "drop drop";
+}
+body.touch-side .touch-controls button { height: var(--tb); font-size: calc(var(--tb) * 0.36); }
+body.touch-side [data-action="hold"] { grid-area: hold; }
+body.touch-side [data-action="left"] { grid-area: left; }
+body.touch-side [data-action="softDrop"] { grid-area: soft; }
+body.touch-side [data-action="right"] { grid-area: right; }
+body.touch-side [data-action="rotateCCW"] { grid-area: ccw; }
+body.touch-side [data-action="rotateCW"] { grid-area: cw; }
+body.touch-side [data-action="hardDrop"] { grid-area: drop; }
+.touch-group { display: contents; }
+
+/* short: floating top bar, slimmer panels */
+body.short .topbar {
+  position: fixed;
+  top: calc(6px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  height: auto;
+  padding: 0;
+  z-index: 6;
+}
+body.short .brand { display: none; }
+body.short .icon-btn { width: 40px; height: 40px; }
+body.short .stage { padding-top: 8px; padding-bottom: 8px; }
+body.short .song, body.short .stat-best { display: none; }
+body.short .stats { gap: 4px; }
+body.short .card { padding: 6px 8px; }
+
+/* menus on small screens --------------------------------------------------- */
+@media (max-width: 440px) {
+  .hide-xs { display: none; }
+  table.scores td, table.scores th { padding-left: 6px; padding-right: 6px; }
+  .screen-title { font-size: 24px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .overlay { padding: 8px; align-items: flex-start; }
+  .screen { padding: 14px 18px; gap: 10px; margin: auto; }
+  .logo { font-size: clamp(36px, 9vh, 64px); }
+  .tagline { display: none; }
+  .difficulty-grid { grid-template-columns: repeat(3, 1fr); }
+  .diff-card { padding: 8px 10px; }
+  .diff-card .desc { display: none; }
+  .btn-big { padding-top: 10px; padding-bottom: 10px; }
+  .screen-title { font-size: 22px; }
+  .final-stats { grid-template-columns: repeat(4, 1fr); }
+}
+.diff-card .name { padding-right: 2.8em; }
+@media (max-width: 440px) {
+  .tagline { letter-spacing: 0.3em; font-size: 11px; }
+  .diff-card { padding: 10px 11px; }
+}
+body.short .stat .label { letter-spacing: 0.03em; font-size: 8.5px; }
+body.short .card-title { letter-spacing: 0.1em; font-size: 9px; }
