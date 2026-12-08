@@ -138,13 +138,15 @@ html, body {
 }
 
 .stats { display: flex; flex-direction: column; gap: 8px; }
-.stat { display: flex; flex-direction: column; }
+.stat { display: flex; flex-direction: column; min-width: 0; }
 .stat .label { font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; color: var(--muted); }
 .stat .value {
   font-size: clamp(16px, calc(var(--cell) * 0.75), 30px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .stat-score .value {
   font-size: clamp(18px, calc(var(--cell) * 0.95), 38px);
@@ -309,6 +311,7 @@ html, body {
 }
 .screen-small { max-width: 360px; }
 .screen-wide { max-width: 860px; }
+.screen > * { flex-shrink: 0; } /* scroll the screen instead of squashing content */
 #screen-title { background: transparent; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 @keyframes screen-in {

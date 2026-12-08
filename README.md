@@ -24,6 +24,22 @@ reaches the top.
 * TLS with hot reload; scripts for **self-signed** and **Let's Encrypt**
   certificates (certbot or acme.sh, automatic renewal)
 
+## Screenshots
+
+![Title screen with difficulty selection](docs/images/title.jpg)
+
+![Gameplay: hold, next queue, ghost piece and level music](docs/images/gameplay.jpg)
+
+| Line clear: Tetrox, back-to-back and combo | Sunset theme with neon blocks |
+| :---: | :---: |
+| ![Line clear effects](docs/images/line-clear.jpg) | ![Sunset theme](docs/images/theme-sunset.jpg) |
+| **Settings: key bindings** | **Settings: graphics and themes** |
+| ![Key binding settings](docs/images/settings-controls.jpg) | ![Graphics settings](docs/images/settings-graphics.jpg) |
+
+| Top‑10 highscores | Phone layout with touch controls |
+| :---: | :---: |
+| ![Highscore list](docs/images/highscores.jpg) | <img src="docs/images/mobile.jpg" alt="Mobile layout" width="300"> |
+
 ## Quick start
 
 ```bash
