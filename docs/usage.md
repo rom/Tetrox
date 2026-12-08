@@ -40,9 +40,17 @@ See [design.md](design.md) for the full rules and scoring.
 
 In menus: Enter starts a game on the title screen, Esc goes back.
 
-**Touch devices** show on-screen buttons below the board (hold, left, soft
-drop, right, rotate left, rotate right, drop). They can be forced on or off in
-the settings.
+**Touch devices** show on-screen buttons (hold, left, soft drop, right, rotate
+left, rotate right, drop). In portrait they sit below the board; in landscape
+they split into two thumb clusters at the left and right screen edges (moving
+and hold on the left, rotating and dropping on the right). They can be forced
+on or off in the settings.
+
+The layout adapts to the screen: phones in portrait show hold, score and the
+next pieces in a row above the board so the board can use the full width;
+tablets and desktops show them beside the board; on low landscape screens the
+top bar shrinks to floating buttons. Rotating the device re-lays the game out
+immediately, also mid-game.
 
 The game pauses automatically when you switch tabs or the window loses focus.
 

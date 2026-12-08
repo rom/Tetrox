@@ -237,8 +237,8 @@ export class Renderer {
     this.sprites = new SpriteCache();
     this.theme = null;
     this.cell = 30;
-    this.pw = 4.4;
-    this.ps = 1;
+    this.pw = 4.4; // side panel width in cells (classic layout)
+    this.hud = { strip: false, k: 1, w: 0, holdH: 0, nextH: 0 }; // set by resize()
     this.dpr = 1;
 
     this.particles = [];
@@ -266,21 +266,42 @@ export class Renderer {
   }
 
   /** Size canvases for the given cell size (CSS pixels). */
-  resize(cell, compact = false) {
+  /**
+   * Size all canvases.
+   * @param {number} cell  board cell size in CSS px
+   * @param {object} [o]
+   * @param {number} [o.pw=4.4]      side panel width in cells (classic layout)
+   * @param {boolean} [o.strip]      phone portrait: hold/next sit in a row above the board
+   * @param {number} [o.stripCell]   preview cell size in the strip, CSS px
+   * @param {number} [o.stripNext=3] next pieces shown in the strip
+   */
+  resize(cell, o = {}) {
     this.cell = cell;
-    // Width of the hold/next panels in cells; narrower in portrait layouts.
-    this.pw = compact ? 3.1 : 4.4;
-    this.ps = this.pw / 4.4;
+    this.pw = o.pw || 4.4;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const set = (cv, w, h) => {
+      w = Math.max(1, Math.round(w));
+      h = Math.max(1, Math.round(h));
       cv.style.width = w + 'px';
       cv.style.height = h + 'px';
       cv.width = Math.round(w * this.dpr);
       cv.height = Math.round(h * this.dpr);
     };
     set(this.o.board, cell * COLS, cell * VISIBLE_ROWS);
-    set(this.o.hold, cell * this.pw, cell * 3.2 * this.ps);
-    set(this.o.next, cell * this.pw, cell * 15 * this.ps);
+    if (o.strip) {
+      // Horizontal previews: hold shows one piece, next shows up to three.
+      // First slot fits a full-size I piece, later (smaller) pieces get less room.
+      const s = o.stripCell || cell * 0.5;
+      const n = o.stripNext || 3;
+      this.hud = { strip: true, s, n, first: s * 4.4, slot: s * 3.6, w: s * 4.4, h: s * 2.6 };
+      set(this.o.hold, this.hud.w, this.hud.h);
+      set(this.o.next, this.hud.first + this.hud.slot * (n - 1), this.hud.h);
+    } else {
+      const k = this.pw / 4.4;
+      this.hud = { strip: false, k, w: cell * this.pw, holdH: cell * 3.2 * k, nextH: cell * 15 * k };
+      set(this.o.hold, this.hud.w, this.hud.holdH);
+      set(this.o.next, this.hud.w, this.hud.nextH);
+    }
     this.resizeFx();
   }
 
@@ -671,30 +692,44 @@ export class Renderer {
   drawHold(game) {
     const ctx = this.holdCtx;
     const c = this.cell;
+    const h = this.hud;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const k = this.ps;
-    ctx.clearRect(0, 0, c * this.pw, c * 3.2 * k);
+    const W = h.w;
+    const H = h.strip ? h.h : h.holdH;
+    ctx.clearRect(0, 0, W, H);
     if (game.diff.hold_allowed === false) {
       ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.font = `600 ${Math.round(c * 0.4 * k)}px system-ui, sans-serif`;
+      ctx.font = `600 ${Math.round(h.strip ? h.s * 0.8 : c * 0.4 * h.k)}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText('DISABLED', (c * this.pw) / 2, c * 1.7 * k);
+      ctx.textBaseline = 'middle';
+      ctx.fillText('OFF', W / 2, H / 2);
       return;
     }
-    if (game.holdType) this.drawPiecePreview(ctx, game.holdType, (c * this.pw) / 2, c * 1.6 * k, c * 0.82 * k, game.holdUsed ? 0.3 : 1);
+    if (!game.holdType) return;
+    const alpha = game.holdUsed ? 0.3 : 1;
+    if (h.strip) this.drawPiecePreview(ctx, game.holdType, W / 2, H / 2, h.s, alpha);
+    else this.drawPiecePreview(ctx, game.holdType, W / 2, c * 1.6 * h.k, c * 0.82 * h.k, alpha);
   }
 
   drawNext(game) {
     const ctx = this.nextCtx;
     const c = this.cell;
+    const h = this.hud;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const k = this.ps;
-    ctx.clearRect(0, 0, c * this.pw, c * 15 * k);
-    const q = game.queue;
+    if (h.strip) {
+      ctx.clearRect(0, 0, h.first + h.slot * (h.n - 1), h.h);
+      game.queue.slice(0, h.n).forEach((t, i) => {
+        const x = i === 0 ? h.first / 2 : h.first + h.slot * (i - 0.5);
+        this.drawPiecePreview(ctx, t, x, h.h / 2, i === 0 ? h.s : h.s * 0.75, i === 0 ? 1 : 0.8);
+      });
+      return;
+    }
+    const k = h.k;
+    ctx.clearRect(0, 0, h.w, h.nextH);
     let y = c * 1.4 * k;
-    q.forEach((t, i) => {
+    game.queue.forEach((t, i) => {
       const size = (i === 0 ? c * 0.85 : c * 0.62) * k;
-      this.drawPiecePreview(ctx, t, (c * this.pw) / 2, y, size, i === 0 ? 1 : 0.85);
+      this.drawPiecePreview(ctx, t, h.w / 2, y, size, i === 0 ? 1 : 0.85);
       y += (i === 0 ? c * 2.8 : c * 2.2) * k;
     });
   }
