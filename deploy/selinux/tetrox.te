@@ -1,0 +1,125 @@
+policy_module(tetrox, 1.0.0)
+
+########################################
+#
+# Declarations
+#
+
+## <desc>
+##	<p>
+##	Tetrox falling-block game server.
+##	</p>
+## </desc>
+
+# Process domain and entry point (/usr/local/bin/tetrox).
+type tetrox_t;
+type tetrox_exec_t;
+init_daemon_domain(tetrox_t, tetrox_exec_t)
+
+# /etc/tetrox: configuration, read-only for the service.
+type tetrox_etc_t;
+files_config_file(tetrox_etc_t)
+
+# /etc/tetrox/tls: certificate and private key, read-only for the service.
+# Deliberately NOT a cert_type (miscfiles_cert_type) so that other
+# confined domains that may read "all certs" cannot read our private key.
+type tetrox_cert_t;
+files_type(tetrox_cert_t)
+
+# /var/lib/tetrox: state (scores.json), read/write for the service.
+type tetrox_var_lib_t;
+files_type(tetrox_var_lib_t)
+
+# /var/lib/tetrox-acme: ACME HTTP-01 webroot. Written by root (certbot or
+# acme.sh, usually running unconfined), only read by the service.
+type tetrox_acme_t;
+files_type(tetrox_acme_t)
+
+# Dedicated listening port(s); labelled by install.sh with
+#   semanage port -a -t tetrox_port_t -p tcp <port>
+type tetrox_port_t;
+corenet_port(tetrox_port_t)
+
+########################################
+#
+# Local policy
+#
+
+# Capabilities: bind ports < 1024; setuid/setgid only for the binary's
+# optional -user privilege drop when started as root; setpcap to drop the
+# capability bounding set (PR_CAPBSET_DROP) before running unprivileged.
+allow tetrox_t self:capability { net_bind_service setuid setgid setpcap };
+# Running as non-root with ambient caps never needs DAC overrides.
+dontaudit tetrox_t self:capability { dac_override dac_read_search sys_resource };
+
+# capget/capset on itself, scheduler queries (sched_getaffinity at runtime
+# start-up), and signals to itself (Go uses SIGURG for preemption).
+allow tetrox_t self:process { getcap setcap getsched signal_perms };
+dontaudit tetrox_t self:process { setrlimit setsched };
+
+allow tetrox_t self:fifo_file rw_fifo_file_perms;
+allow tetrox_t self:unix_stream_socket create_stream_socket_perms;
+allow tetrox_t self:unix_dgram_socket create_socket_perms;
+
+# Listening TCP sockets (IPv4 and IPv6 use the same class).
+allow tetrox_t self:tcp_socket create_stream_socket_perms;
+allow tetrox_t tetrox_port_t:tcp_socket name_bind;
+corenet_tcp_sendrecv_generic_if(tetrox_t)
+corenet_tcp_sendrecv_generic_node(tetrox_t)
+corenet_tcp_bind_generic_node(tetrox_t)
+# 80 and 443 (and 8443 etc.) are http_port_t.
+corenet_tcp_bind_http_port(tetrox_t)
+# Tetrox never makes outbound connections: no name_connect is granted.
+
+# Configuration (read-only).
+files_search_etc(tetrox_t)
+list_dirs_pattern(tetrox_t, tetrox_etc_t, tetrox_etc_t)
+read_files_pattern(tetrox_t, tetrox_etc_t, tetrox_etc_t)
+read_lnk_files_pattern(tetrox_t, tetrox_etc_t, tetrox_etc_t)
+
+# TLS certificate and key (read-only; re-read on SIGHUP).
+list_dirs_pattern(tetrox_t, tetrox_etc_t, tetrox_cert_t)
+read_files_pattern(tetrox_t, tetrox_cert_t, tetrox_cert_t)
+read_lnk_files_pattern(tetrox_t, tetrox_cert_t, tetrox_cert_t)
+
+# State directory (scores.json, written via temp file + rename).
+files_search_var_lib(tetrox_t)
+manage_dirs_pattern(tetrox_t, tetrox_var_lib_t, tetrox_var_lib_t)
+manage_files_pattern(tetrox_t, tetrox_var_lib_t, tetrox_var_lib_t)
+
+# ACME webroot (read-only).
+list_dirs_pattern(tetrox_t, tetrox_acme_t, tetrox_acme_t)
+read_files_pattern(tetrox_t, tetrox_acme_t, tetrox_acme_t)
+
+# Go runtime: /proc/<pid>/* of itself is allowed by the base domain rules;
+# /proc/sys/net/core/somaxconn (listen backlog), /proc/stat etc.
+kernel_read_system_state(tetrox_t)
+kernel_read_net_sysctls(tetrox_t)
+kernel_dontaudit_search_kernel_sysctl(tetrox_t)
+# /sys/kernel/mm/transparent_hugepage/hpage_pmd_size
+dev_read_sysfs(tetrox_t)
+# cgroup-aware GOMAXPROCS (Go >= 1.25 reads cpu.max from cgroupfs).
+fs_search_cgroup_dirs(tetrox_t)
+fs_read_cgroup_files(tetrox_t)
+# getrandom(2) needs no permission; /dev/urandom is the fallback on old kernels.
+dev_read_urand(tetrox_t)
+# stdin is /dev/null under systemd.
+dev_rw_null(tetrox_t)
+
+# /etc/localtime, /usr/share/zoneinfo
+miscfiles_read_localization(tetrox_t)
+# os/user lookups (user switch, log of the effective user)
+auth_read_passwd(tetrox_t)
+
+# Logging: stdout/stderr go to journald via a stream socket set up by
+# systemd; also allow /dev/log in case syslog is used.
+logging_send_syslog_msg(tetrox_t)
+init_use_fds(tetrox_t)
+gen_require(`
+	type init_t;
+')
+allow tetrox_t init_t:unix_stream_socket { getattr ioctl read write append };
+
+# Noise from Go/runtime probing that is harmless to deny.
+files_dontaudit_search_home(tetrox_t)
+fs_dontaudit_getattr_xattr_fs(tetrox_t)

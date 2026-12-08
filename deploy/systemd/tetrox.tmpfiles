@@ -1,0 +1,19 @@
+# /etc/tmpfiles.d/tetrox.conf -- see tmpfiles.d(5)
+# Apply with: systemd-tmpfiles --create /etc/tmpfiles.d/tetrox.conf
+#
+#Type Path                                       Mode User   Group  Age
+# Configuration: readable by the service, writable only by root.
+d     /etc/tetrox                                0755 root   root   -
+z     /etc/tetrox/tetrox.json                    0640 root   tetrox -
+# TLS material: directory and files readable by group tetrox only.
+d     /etc/tetrox/tls                            0750 root   tetrox -
+z     /etc/tetrox/tls/cert.pem                   0640 root   tetrox -
+z     /etc/tetrox/tls/key.pem                    0640 root   tetrox -
+# State (scores.json). systemd's StateDirectory= also creates this.
+d     /var/lib/tetrox                            0750 tetrox tetrox -
+# ACME HTTP-01 webroot (tls.acme_webroot): written by root (certbot/acme.sh),
+# read by tetrox. Deliberately NOT under /var/lib/tetrox (StateDirectory=
+# would chown it to tetrox).
+d     /var/lib/tetrox-acme                       0755 root   root   -
+d     /var/lib/tetrox-acme/.well-known           0755 root   root   -
+d     /var/lib/tetrox-acme/.well-known/acme-challenge 0755 root root -

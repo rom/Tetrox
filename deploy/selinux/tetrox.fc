@@ -1,0 +1,8 @@
+/usr/local/bin/tetrox	--	gen_context(system_u:object_r:tetrox_exec_t,s0)
+/usr/bin/tetrox		--	gen_context(system_u:object_r:tetrox_exec_t,s0)
+
+/etc/tetrox(/.*)?		gen_context(system_u:object_r:tetrox_etc_t,s0)
+/etc/tetrox/tls(/.*)?		gen_context(system_u:object_r:tetrox_cert_t,s0)
+
+/var/lib/tetrox(/.*)?		gen_context(system_u:object_r:tetrox_var_lib_t,s0)
+/var/lib/tetrox-acme(/.*)?	gen_context(system_u:object_r:tetrox_acme_t,s0)

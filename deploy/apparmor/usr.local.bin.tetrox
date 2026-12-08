@@ -1,0 +1,93 @@
+# AppArmor profile for the Tetrox game server (/usr/local/bin/tetrox).
+#
+# Install:  sudo deploy/apparmor/install.sh            (enforce mode)
+#           sudo deploy/apparmor/install.sh --complain (log only)
+# Debug:    journalctl -k | grep 'apparmor="DENIED"' | grep tetrox
+#
+# Requires AppArmor 3.x (Debian 12+, Ubuntu 22.04+). For AppArmor 2.x remove
+# the "abi" line and the "unix" rule.
+#
+# The binary is a static Go executable: it loads no shared libraries, never
+# executes anything and never connects out, so the profile is deliberately
+# small and does not include <abstractions/base>.
+
+abi <abi/3.0>,
+
+#include <tunables/global>
+
+profile tetrox /usr/local/bin/tetrox flags=(attach_disconnected) {
+  # --- Capabilities -------------------------------------------------------
+  # Bind ports < 1024 (443, :80 redirect).
+  capability net_bind_service,
+  # Only used if the binary is started as root with -user (privilege drop).
+  capability setuid,
+  capability setgid,
+  # Drop the capability bounding set after binding.
+  capability setpcap,
+
+  # --- Network ------------------------------------------------------------
+  network inet stream,
+  network inet6 stream,
+  # stdout/stderr are a stream socket to journald inherited from systemd.
+  unix (send, receive, getattr, getopt) type=stream,
+
+  # --- Signals ------------------------------------------------------------
+  # SIGHUP (TLS reload) / SIGTERM (shutdown) from systemd or root.
+  signal (receive) peer=unconfined,
+  # The Go runtime signals its own threads (SIGURG for preemption).
+  signal (send, receive) peer=tetrox,
+
+  # --- The binary itself --------------------------------------------------
+  /usr/local/bin/tetrox mr,
+
+  # --- Configuration and TLS material (read-only) -------------------------
+  /etc/tetrox/ r,
+  /etc/tetrox/** r,
+
+  # --- State (scores.json, temp file + rename) ----------------------------
+  /var/lib/tetrox/ r,
+  /var/lib/tetrox/** rwk,
+
+  # --- ACME HTTP-01 webroot (read-only; written by certbot/acme.sh) -------
+  /var/lib/tetrox-acme/ r,
+  /var/lib/tetrox-acme/** r,
+
+  # --- Devices ------------------------------------------------------------
+  /dev/null rw,
+  # getrandom(2) needs nothing; /dev/urandom is the old-kernel fallback.
+  /dev/urandom r,
+
+  # --- Go runtime ---------------------------------------------------------
+  @{sys}/kernel/mm/transparent_hugepage/hpage_pmd_size r,
+  @{PROC}/sys/net/core/somaxconn r,
+  @{PROC}/sys/kernel/cap_last_cap r,
+  # cgroup-aware GOMAXPROCS (Go >= 1.25).
+  owner @{PROC}/@{pid}/cgroup r,
+  owner @{PROC}/@{pid}/mountinfo r,
+  @{sys}/fs/cgroup/ r,
+  @{sys}/fs/cgroup/** r,
+  owner @{PROC}/@{pid}/stat r,
+  owner @{PROC}/@{pid}/status r,
+
+  # Time zone data.
+  /etc/localtime r,
+  /usr/share/zoneinfo/** r,
+
+  # --- Explicit denials (everything else is denied implicitly) -------------
+  deny /** x,
+  deny ptrace,
+  deny mount,
+  deny umount,
+  deny pivot_root,
+  deny network raw,
+  deny network packet,
+  deny capability sys_admin,
+  deny capability sys_ptrace,
+  deny capability dac_override,
+  deny capability dac_read_search,
+  deny @{PROC}/sys/** w,
+  deny @{sys}/** w,
+
+  # Site-specific additions.
+  #include if exists <local/usr.local.bin.tetrox>
+}

@@ -1,0 +1,5 @@
+# /etc/sysusers.d/tetrox.conf -- see sysusers.d(5)
+# System user and group for the Tetrox game server. No login shell, home is
+# the state directory (created by systemd/tmpfiles, not by sysusers).
+#Type Name   ID  GECOS                 Home directory
+u     tetrox -   "Tetrox game server"  /var/lib/tetrox

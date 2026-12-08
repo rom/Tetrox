@@ -1,0 +1,137 @@
+## <summary>Tetrox falling-block game server.</summary>
+
+########################################
+## <summary>
+##	Execute tetrox in the tetrox domain.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed to transition.
+##	</summary>
+## </param>
+#
+interface(`tetrox_domtrans',`
+	gen_require(`
+		type tetrox_t, tetrox_exec_t;
+	')
+
+	corecmd_search_bin($1)
+	domtrans_pattern($1, tetrox_exec_t, tetrox_t)
+')
+
+########################################
+## <summary>
+##	Read tetrox configuration files.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`tetrox_read_config',`
+	gen_require(`
+		type tetrox_etc_t;
+	')
+
+	files_search_etc($1)
+	list_dirs_pattern($1, tetrox_etc_t, tetrox_etc_t)
+	read_files_pattern($1, tetrox_etc_t, tetrox_etc_t)
+')
+
+########################################
+## <summary>
+##	Create, read, write and delete tetrox TLS
+##	certificate files (e.g. for an ACME client).
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`tetrox_manage_cert_files',`
+	gen_require(`
+		type tetrox_etc_t, tetrox_cert_t;
+	')
+
+	files_search_etc($1)
+	search_dirs_pattern($1, tetrox_etc_t, tetrox_cert_t)
+	manage_files_pattern($1, tetrox_cert_t, tetrox_cert_t)
+')
+
+########################################
+## <summary>
+##	Create, read, write and delete files in the
+##	tetrox ACME webroot.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`tetrox_manage_acme_files',`
+	gen_require(`
+		type tetrox_acme_t;
+	')
+
+	files_search_var_lib($1)
+	manage_dirs_pattern($1, tetrox_acme_t, tetrox_acme_t)
+	manage_files_pattern($1, tetrox_acme_t, tetrox_acme_t)
+')
+
+########################################
+## <summary>
+##	Read and write tetrox state files.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`tetrox_manage_lib_files',`
+	gen_require(`
+		type tetrox_var_lib_t;
+	')
+
+	files_search_var_lib($1)
+	manage_dirs_pattern($1, tetrox_var_lib_t, tetrox_var_lib_t)
+	manage_files_pattern($1, tetrox_var_lib_t, tetrox_var_lib_t)
+')
+
+########################################
+## <summary>
+##	All of the rules required to
+##	administrate a tetrox environment.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+## <param name="role">
+##	<summary>
+##	Role allowed access.
+##	</summary>
+## </param>
+## <rolecap/>
+#
+interface(`tetrox_admin',`
+	gen_require(`
+		type tetrox_t, tetrox_etc_t, tetrox_cert_t;
+		type tetrox_var_lib_t, tetrox_acme_t;
+	')
+
+	allow $1 tetrox_t:process { ptrace signal_perms };
+	ps_process_pattern($1, tetrox_t)
+
+	files_search_etc($1)
+	admin_pattern($1, tetrox_etc_t)
+	admin_pattern($1, tetrox_cert_t)
+
+	files_search_var_lib($1)
+	admin_pattern($1, tetrox_var_lib_t)
+	admin_pattern($1, tetrox_acme_t)
+')
