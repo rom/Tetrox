@@ -812,17 +812,32 @@ function updateHud(dt) {
 // ------------------------------------------------------------- main loop
 
 let last = performance.now();
+const loopErrors = new Map();
+/** Run one part of a frame; an error is logged (once per kind) but never stops the loop. */
+function safely(name, fn) {
+  try {
+    fn();
+  } catch (e) {
+    const key = `${name}: ${e && e.message}`;
+    if (!loopErrors.has(key)) {
+      loopErrors.set(key, true);
+      console.error(`frame ${name} failed`, e);
+    }
+  }
+}
+
 function frame(now) {
+  // Schedule the next frame first: nothing below may ever freeze the game.
+  requestAnimationFrame(frame);
   const dt = Math.min(50, Math.max(0, now - last));
   last = now;
   if (app.mode === 'playing' && app.game) {
-    input.update(dt);
-    app.game.update(dt);
+    safely('input', () => input.update(dt));
+    safely('game', () => app.game.update(dt));
   }
-  bg.render(dt);
-  renderer.render(app.game, dt);
-  updateHud(dt);
-  requestAnimationFrame(frame);
+  safely('background', () => bg.render(dt));
+  safely('render', () => renderer.render(app.game, dt));
+  safely('hud', () => updateHud(dt));
 }
 
 // ---------------------------------------------------------------- startup

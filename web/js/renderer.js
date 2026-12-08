@@ -301,6 +301,9 @@ export class Renderer {
   }
 
   drawBlock(ctx, type, px, py, size, alpha = 1, style) {
+    // Shrinking blocks (line-clear animation) can get smaller than one device
+    // pixel: that would be a 0×0 sprite, and drawImage() throws on those.
+    if (!(Math.round(size * this.dpr) >= 1)) return;
     const sp = this.sprite(type, size, style);
     const pad = (sp.width - Math.round(size * this.dpr)) / 2 / this.dpr;
     if (alpha !== 1) ctx.globalAlpha = alpha;
