@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0f24">
+  <meta name="description" content="Tetrox – a falling-block puzzle game with 30 levels, music and a highscore list.">
+  <title>Tetrox</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="modulepreload" href="js/game.js">
+  <link rel="modulepreload" href="js/renderer.js">
+  <link rel="modulepreload" href="js/audio.js">
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand" aria-label="Tetrox"><span class="logo-mini" aria-hidden="true"></span><span class="brand-text" id="brand-title">TETROX</span></div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-music" type="button" title="Toggle music (M)" aria-label="Toggle music">♪</button>
+        <button class="icon-btn" id="btn-fullscreen" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
+        <button class="icon-btn" id="btn-pause" type="button" title="Pause (Esc)" aria-label="Pause">❚❚</button>
+      </div>
+    </header>
+
+    <main id="stage" class="stage">
+      <aside class="panel panel-left">
+        <section class="card">
+          <h3 class="card-title">Hold</h3>
+          <canvas id="hold" aria-label="Held piece"></canvas>
+        </section>
+        <section class="card stats" aria-live="polite">
+          <div class="stat stat-score"><span class="label">Score</span><span class="value" id="stat-score">0</span></div>
+          <div class="stat"><span class="label">Level</span><span class="value" id="stat-level">1</span>
+            <div class="progress" aria-hidden="true"><div class="progress-fill" id="stat-progress"></div></div>
+          </div>
+          <div class="stat"><span class="label">Lines</span><span class="value" id="stat-lines">0</span></div>
+          <div class="stat"><span class="label">Time</span><span class="value mono" id="stat-time">0:00</span></div>
+          <div class="stat"><span class="label">Best</span><span class="value" id="stat-best">—</span></div>
+          <div class="diff-badge" id="stat-diff">Normal</div>
+        </section>
+      </aside>
+
+      <div class="board-wrap" id="board-wrap">
+        <canvas id="board" aria-label="Game board"></canvas>
+        <div class="banner" id="banner" aria-live="assertive"></div>
+      </div>
+
+      <aside class="panel panel-right">
+        <section class="card">
+          <h3 class="card-title">Next</h3>
+          <canvas id="next" aria-label="Next pieces"></canvas>
+        </section>
+        <section class="card song" id="song-card">
+          <span class="song-icon" aria-hidden="true">♫</span>
+          <span class="song-title" id="song-title">—</span>
+        </section>
+      </aside>
+    </main>
+
+    <div id="touch" class="touch-controls" hidden>
+      <button type="button" data-action="hold" aria-label="Hold">HOLD</button>
+      <button type="button" data-action="left" aria-label="Left">◀</button>
+      <button type="button" data-action="softDrop" aria-label="Soft drop">▼</button>
+      <button type="button" data-action="right" aria-label="Right">▶</button>
+      <button type="button" data-action="rotateCCW" aria-label="Rotate left">⟲</button>
+      <button type="button" data-action="rotateCW" aria-label="Rotate right">⟳</button>
+      <button type="button" data-action="hardDrop" class="wide" aria-label="Hard drop">DROP</button>
+    </div>
+  </div>
+
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="countdown" class="countdown" aria-live="assertive"></div>
+
+  <div id="overlay" class="overlay">
+    <!-- Title / main menu -->
+    <section class="screen" id="screen-title">
+      <h1 class="logo" id="logo" aria-label="Tetrox"></h1>
+      <p class="tagline">Stack. Clear. Survive.</p>
+      <p class="motd" id="motd" hidden></p>
+      <div class="difficulty-grid" id="difficulty-grid" role="radiogroup" aria-label="Difficulty"></div>
+      <div class="row start-level">
+        <label for="start-level">Start level <strong id="start-level-value">1</strong></label>
+        <input type="range" id="start-level" min="1" max="15" value="1">
+      </div>
+      <button class="btn btn-primary btn-big" id="btn-play" type="button">▶ PLAY</button>
+      <div class="row menu-row">
+        <button class="btn" type="button" data-screen="scores">🏆 High scores</button>
+        <button class="btn" type="button" data-screen="settings">⚙ Settings</button>
+        <button class="btn" type="button" data-screen="help">？ How to play</button>
+      </div>
+      <p class="footer-note" id="version-note"></p>
+    </section>
+
+    <!-- Pause -->
+    <section class="screen screen-small" id="screen-pause" hidden>
+      <h2 class="screen-title">Paused</h2>
+      <button class="btn btn-primary btn-big" id="btn-resume" type="button">Resume</button>
+      <button class="btn" id="btn-restart" type="button">Restart</button>
+      <button class="btn" type="button" data-screen="settings">Settings</button>
+      <button class="btn" id="btn-quit" type="button">Quit to menu</button>
+    </section>
+
+    <!-- Game over -->
+    <section class="screen" id="screen-over" hidden>
+      <h2 class="screen-title gameover-title">Game Over</h2>
+      <div class="final-score" id="final-score">0</div>
+      <div class="final-stats" id="final-stats"></div>
+      <form class="name-form" id="name-form" hidden autocomplete="off">
+        <p class="new-hs">🎉 New high score! Enter your name:</p>
+        <div class="row">
+          <input type="text" id="name-input" maxlength="16" required spellcheck="false" aria-label="Your name">
+          <button class="btn btn-primary" type="submit" id="btn-submit">Save</button>
+        </div>
+        <p class="form-msg" id="name-msg"></p>
+      </form>
+      <div class="scores-mini" id="over-scores"></div>
+      <div class="row menu-row">
+        <button class="btn btn-primary" id="btn-again" type="button">Play again</button>
+        <button class="btn" id="btn-menu" type="button">Menu</button>
+      </div>
+    </section>
+
+    <!-- High scores -->
+    <section class="screen screen-wide" id="screen-scores" hidden>
+      <h2 class="screen-title">🏆 Top <span id="top-n">10</span></h2>
+      <div class="tabs" id="score-tabs" role="tablist"></div>
+      <div class="table-wrap"><table class="scores">
+        <thead><tr><th>#</th><th>Name</th><th class="num">Score</th><th class="num">Lines</th><th class="num">Level</th><th class="num">Time</th><th class="hide-sm">Date</th></tr></thead>
+        <tbody id="scores-body"></tbody>
+      </table></div>
+      <button class="btn" type="button" data-back>Back</button>
+    </section>
+
+    <!-- Settings -->
+    <section class="screen screen-wide" id="screen-settings" hidden>
+      <h2 class="screen-title">Settings</h2>
+      <div class="tabs" id="settings-tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="controls">Controls</button>
+        <button type="button" class="tab" data-tab="graphics">Graphics</button>
+        <button type="button" class="tab" data-tab="audio">Audio</button>
+        <button type="button" class="tab" data-tab="gameplay">Gameplay</button>
+      </div>
+      <div class="settings-body">
+        <div class="tab-panel" data-panel="controls">
+          <p class="hint">Click a key slot, then press the new key. Each action has two slots.</p>
+          <div class="keymap" id="keymap"></div>
+          <div class="setting-grid">
+            <label>Auto-shift delay (DAS) <output id="das-out"></output>
+              <input type="range" id="set-das" min="40" max="400" step="5"></label>
+            <label>Auto-repeat rate (ARR) <output id="arr-out"></output>
+              <input type="range" id="set-arr" min="0" max="100" step="1"></label>
+            <label>Soft drop speed <output id="sdf-out"></output>
+              <input type="range" id="set-sdf" min="0" max="40" step="1"></label>
+            <label>Touch controls
+              <select id="set-touch"><option value="auto">Automatic</option><option value="on">Always</option><option value="off">Never</option></select></label>
+          </div>
+        </div>
+        <div class="tab-panel" data-panel="graphics" hidden>
+          <div class="setting-grid">
+            <label>Theme <select id="set-theme"></select></label>
+            <label>Block style <select id="set-block"></select></label>
+            <label>Background <select id="set-bg"></select></label>
+          </div>
+          <h4>Piece colours</h4>
+          <div class="colors" id="colors"></div>
+          <div class="toggles">
+            <label class="toggle"><input type="checkbox" id="set-ghost"><span>Ghost piece</span></label>
+            <label class="toggle"><input type="checkbox" id="set-grid"><span>Grid lines</span></label>
+            <label class="toggle"><input type="checkbox" id="set-particles"><span>Particles</span></label>
+            <label class="toggle"><input type="checkbox" id="set-shake"><span>Screen shake</span></label>
+            <label class="toggle"><input type="checkbox" id="set-smooth"><span>Smooth movement</span></label>
+            <label class="toggle"><input type="checkbox" id="set-reduced"><span>Reduced motion</span></label>
+          </div>
+        </div>
+        <div class="tab-panel" data-panel="audio" hidden>
+          <div class="setting-grid">
+            <label>Master volume <output id="vol-master-out"></output><input type="range" id="vol-master" min="0" max="100"></label>
+            <label>Music volume <output id="vol-music-out"></output><input type="range" id="vol-music" min="0" max="100"></label>
+            <label>Effects volume <output id="vol-sfx-out"></output><input type="range" id="vol-sfx" min="0" max="100"></label>
+          </div>
+          <div class="toggles">
+            <label class="toggle"><input type="checkbox" id="set-music"><span>Music</span></label>
+            <label class="toggle"><input type="checkbox" id="set-sfx"><span>Sound effects</span></label>
+            <label class="toggle"><input type="checkbox" id="set-songtitle"><span>Show song title</span></label>
+          </div>
+          <button class="btn" id="btn-test-sfx" type="button">▶ Test sound</button>
+        </div>
+        <div class="tab-panel" data-panel="gameplay" hidden>
+          <p class="hint">Difficulty and start level are chosen on the title screen. Your name is remembered for high scores.</p>
+          <div class="setting-grid">
+            <label>Player name <input type="text" id="set-name" maxlength="16" spellcheck="false"></label>
+          </div>
+        </div>
+      </div>
+      <div class="row menu-row">
+        <button class="btn" id="btn-reset-settings" type="button">Reset to defaults</button>
+        <button class="btn btn-primary" type="button" data-back>Done</button>
+      </div>
+    </section>
+
+    <!-- Help -->
+    <section class="screen screen-wide" id="screen-help" hidden>
+      <h2 class="screen-title">How to play</h2>
+      <div class="help">
+        <p>Pieces fall into the well. Move and rotate them so they form complete horizontal rows.
+          A full row disappears and earns points. Clear several rows at once for a bigger bonus –
+          four rows at once is a <strong>TETROX</strong>! The game ends when the stack reaches the top.</p>
+        <ul>
+          <li><strong>Levels:</strong> every few lines (depending on difficulty) you advance a level. Pieces fall faster and each level has its own music and colours.</li>
+          <li><strong>Hold:</strong> stash the current piece for later (once per piece).</li>
+          <li><strong>Ghost:</strong> the outline shows where the piece will land.</li>
+          <li><strong>T-Spin:</strong> rotate a T piece into a tight slot for big points.</li>
+          <li><strong>Combo:</strong> clear lines with consecutive pieces for growing bonuses.</li>
+          <li><strong>Back-to-back:</strong> consecutive Tetrox or T-Spin clears score 1.5×.</li>
+        </ul>
+        <table class="scoring">
+          <tr><th>Clear</th><th>Points × level</th></tr>
+          <tr><td>Single / Double / Triple</td><td>100 / 300 / 500</td></tr>
+          <tr><td>Tetrox (4 rows)</td><td>800</td></tr>
+          <tr><td>T-Spin single / double / triple</td><td>800 / 1200 / 1600</td></tr>
+          <tr><td>Soft / hard drop</td><td>1 / 2 per row</td></tr>
+        </table>
+        <p class="hint">Scores are multiplied by the difficulty's score multiplier. Keys can be changed in Settings.</p>
+        <div class="keys-help" id="keys-help"></div>
+      </div>
+      <button class="btn btn-primary" type="button" data-back>Back</button>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">Tetrox needs JavaScript.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

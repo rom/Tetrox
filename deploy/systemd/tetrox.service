@@ -1,0 +1,202 @@
+# /etc/systemd/system/tetrox.service
+#
+# Hardened systemd unit for the Tetrox game server.
+#
+# Requires systemd >= 248 (ProtectProc=/ProcSubset= need 247, NoExecPaths=/
+# ExecPaths= need 248). On older systemd remove the lines systemd warns about.
+#
+# Layers of defence (outermost first):
+#   1. this unit's sandbox (namespaces, seccomp, capability bounding set),
+#   2. the SELinux (deploy/selinux) or AppArmor (deploy/apparmor) policy,
+#   3. the binary's own hardening: PR_SET_NO_NEW_PRIVS, Landlock, a seccomp
+#      denylist and dropping all capabilities once its sockets are bound.
+#
+# Inspect the result with:  systemd-analyze security tetrox.service
+#
+# Local tweaks belong in a drop-in (systemctl edit tetrox), not in this file.
+
+[Unit]
+Description=Tetrox falling-block game server
+After=network-online.target
+Wants=network-online.target
+# Give up after 5 failed starts within 2 minutes (Restart=on-failure).
+StartLimitIntervalSec=120s
+StartLimitBurst=5
+
+[Service]
+# ---------------------------------------------------------------------------
+# Process
+# ---------------------------------------------------------------------------
+# Type=exec: start succeeds only once the binary has actually been executed
+# (a missing or non-executable binary fails the start job immediately).
+Type=exec
+# systemd starts the process directly as tetrox:tetrox, so the binary's
+# -user flag is NOT needed (and must not be used: setuid/setgid are blocked
+# by the syscall filter below).
+User=tetrox
+Group=tetrox
+
+# Validate the configuration before (re)starting so a typo does not take the
+# service down in a restart loop.
+ExecStartPre=/usr/local/bin/tetrox -config /etc/tetrox/tetrox.json -check-config
+ExecStart=/usr/local/bin/tetrox -config /etc/tetrox/tetrox.json
+# SIGHUP makes tetrox reload the TLS certificate and key from disk without a
+# restart (used by the Let's Encrypt deploy hook: systemctl reload tetrox).
+ExecReload=/bin/kill -HUP $MAINPID
+# SIGTERM = graceful shutdown.
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=30s
+
+Restart=on-failure
+RestartSec=5s
+
+# ---------------------------------------------------------------------------
+# Directories
+# ---------------------------------------------------------------------------
+# /var/lib/tetrox (scores.json) is created and chown'ed to tetrox:tetrox by
+# systemd; it is the only writable location (see ProtectSystem=strict).
+StateDirectory=tetrox
+StateDirectoryMode=0750
+# /etc/tetrox is created (root-owned) if missing. Do not set
+# ConfigurationDirectoryMode= here: systemd keeps configuration directories
+# owned by root, and a restrictive mode would lock the tetrox user out.
+# Permissions inside (tls/ = 0750 root:tetrox) come from tetrox.tmpfiles.
+ConfigurationDirectory=tetrox
+# ACME HTTP-01 webroot (tls.acme_webroot / -acme-webroot). It lives outside
+# StateDirectory= on purpose: systemd would chown it to tetrox, but it must
+# stay root-owned (certbot writes it, tetrox only reads it). It is created by
+# tetrox.tmpfiles; ProtectSystem=strict already leaves it readable. The "-"
+# makes the setting a no-op if the directory does not exist.
+ReadOnlyPaths=-/var/lib/tetrox-acme
+# Files created by tetrox (scores.json) are private to the tetrox user.
+UMask=0077
+
+# ---------------------------------------------------------------------------
+# Capabilities and privileges
+# ---------------------------------------------------------------------------
+# CAP_NET_BIND_SERVICE lets the unprivileged process bind ports < 1024
+# (443 and the :80 redirect). The binary drops it (and everything else)
+# itself right after binding. If you only use ports >= 1024 you can empty
+# both lines ("AmbientCapabilities=" / "CapabilityBoundingSet=").
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+SecureBits=noroot-locked
+RestrictSUIDSGID=yes
+# PrivateUsers=yes would run the service in a user namespace where it holds
+# no capabilities in the host's (initial) user namespace, so the ambient
+# CAP_NET_BIND_SERVICE would be useless for binding host ports < 1024.
+# Keep it off as long as a privileged port is used.
+PrivateUsers=no
+KeyringMode=private
+RemoveIPC=yes
+
+# ---------------------------------------------------------------------------
+# Filesystem
+# ---------------------------------------------------------------------------
+# Whole filesystem read-only except StateDirectory= (and the API mounts).
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# Private minimal /dev (null, zero, random, urandom, ...); no physical
+# devices. Implies DevicePolicy=closed, which is spelled out below anyway.
+PrivateDevices=yes
+DevicePolicy=closed
+PrivateMounts=yes
+PrivateIPC=yes
+# Nothing but the tetrox binary (and kill(1) for ExecReload=) may be
+# executed inside the sandbox. The "-" prefix ignores paths that do not
+# exist (e.g. /bin/kill on some distributions).
+NoExecPaths=/
+ExecPaths=/usr/local/bin/tetrox -/bin/kill -/usr/bin/kill
+ProtectProc=invisible
+# Only /proc/<pid> directories are visible. Note: Go reads
+# /proc/sys/net/core/somaxconn for the listen backlog; when hidden it falls
+# back to a built-in default, which is fine for a game server.
+ProcSubset=pid
+
+# ---------------------------------------------------------------------------
+# Kernel
+# ---------------------------------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+# Go never needs W+X memory (no JIT, no cgo).
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+
+# ---------------------------------------------------------------------------
+# Network
+# ---------------------------------------------------------------------------
+# TCP over IPv4/IPv6 for the listeners; AF_UNIX for logging/sd_notify-style
+# local sockets. Netlink, packet, etc. are denied.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Tetrox never makes outbound connections. eBPF-based IP filtering applies
+# to BOTH directions, so it can be used to restrict which clients may
+# connect. Examples (requires cgroup v2 with BPF support):
+#   allow only localhost and a LAN (e.g. behind a reverse proxy):
+#IPAddressDeny=any
+#IPAddressAllow=localhost
+#IPAddressAllow=192.168.0.0/16
+#   or deny nothing but link-local/multicast junk:
+#IPAddressDeny=link-local multicast
+#SocketBindAllow=tcp:443
+#SocketBindAllow=tcp:80
+#SocketBindDeny=any
+
+# ---------------------------------------------------------------------------
+# System call filter
+# ---------------------------------------------------------------------------
+SystemCallArchitectures=native
+# Assignments are processed in order: the first line establishes an
+# allow-list, "~" lines remove from it, later plain lines add back.
+#
+# @system-service: everything an ordinary service (and the Go runtime)
+#   needs. It includes capget/capset.
+# @sandbox: landlock_create_ruleset/add_rule/restrict_self and seccomp(2),
+#   which the binary uses to sandbox itself; not part of @system-service.
+SystemCallFilter=@system-service @sandbox
+# ~@privileged: setuid/setgid/setgroups, chroot, bpf, ... (not needed: we are
+#   started as tetrox already).
+# ~@resources: setrlimit/setpriority/sched_setaffinity/... The Go runtime
+#   tries to raise RLIMIT_NOFILE's soft limit at start-up and ignores the
+#   EPERM; LimitNOFILE= below sets soft = hard anyway.
+SystemCallFilter=~@privileged @resources
+# capset is part of @privileged but the binary drops its own capabilities
+# with capset(2) after binding, so re-allow it explicitly. (Without it the
+# drop would fail; CapabilityBoundingSet= still limits the damage, but keep
+# the binary's own defence working.)
+SystemCallFilter=capset
+# Return EPERM instead of killing the process, so optional calls degrade
+# gracefully. Remove this line (default: kill with SIGSYS) to fail hard
+# and get an audit record instead.
+SystemCallErrorNumber=EPERM
+
+# ---------------------------------------------------------------------------
+# Resource limits
+# ---------------------------------------------------------------------------
+LimitNOFILE=65536
+LimitCORE=0
+MemoryMax=256M
+# Go uses a handful of OS threads (GOMAXPROCS + a few); 64 is ample.
+TasksMax=64
+
+# ---------------------------------------------------------------------------
+# MAC
+# ---------------------------------------------------------------------------
+# With the SELinux module from deploy/selinux installed, systemd (init_t)
+# automatically transitions to tetrox_t when executing tetrox_exec_t, so no
+# SELinuxContext= is necessary. Only set it to force a context, e.g.:
+#SELinuxContext=system_u:system_r:tetrox_t:s0
+# The AppArmor profile from deploy/apparmor attaches by path automatically;
+# to require it (the unit then fails if the profile is not loaded):
+#AppArmorProfile=tetrox
+
+[Install]
+WantedBy=multi-user.target

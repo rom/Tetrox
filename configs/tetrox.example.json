@@ -1,0 +1,81 @@
+{
+  "server": {
+    "listen": "",
+    "port": 443,
+    "http_redirect_port": 80,
+    "read_header_timeout": "5s",
+    "read_timeout": "15s",
+    "write_timeout": "30s",
+    "idle_timeout": "2m",
+    "shutdown_timeout": "10s",
+    "max_header_bytes": 16384,
+    "max_body_bytes": 8192,
+    "trust_proxy_headers": false,
+    "cache_max_age": "1h"
+  },
+  "tls": {
+    "cert": "/etc/tetrox/tls/cert.pem",
+    "key": "/etc/tetrox/tls/key.pem",
+    "min_version": "1.2",
+    "hsts": true,
+    "hsts_max_age": 31536000,
+    "acme_webroot": "/var/lib/tetrox-acme"
+  },
+  "storage": {
+    "data_dir": "/var/lib/tetrox",
+    "scores_file": "scores.json"
+  },
+  "game": {
+    "title": "Tetrox",
+    "levels": 30,
+    "max_start_level": 15,
+    "top_n": 10,
+    "max_name_length": 16,
+    "default_difficulty": "normal",
+    "session_max_age": "12h",
+    "motd": "",
+    "difficulties": [
+      {"id": "super-easy", "name": "Super Easy", "description": "Slow and forgiving. Perfect for learning.",
+       "gravity_multiplier": 0.35, "lines_per_level": 12, "lock_delay_ms": 1000, "preview_count": 5,
+       "ghost_allowed": true, "hold_allowed": true, "start_garbage_rows": 0, "garbage_interval_sec": 0,
+       "score_multiplier": 0.5, "color": "#7CFFB2"},
+      {"id": "easy", "name": "Easy", "description": "Relaxed pace with generous lock delay.",
+       "gravity_multiplier": 0.6, "lines_per_level": 10, "lock_delay_ms": 750, "preview_count": 5,
+       "ghost_allowed": true, "hold_allowed": true, "start_garbage_rows": 0, "garbage_interval_sec": 0,
+       "score_multiplier": 0.75, "color": "#5CE1E6"},
+      {"id": "normal", "name": "Normal", "description": "The classic experience.",
+       "gravity_multiplier": 1.0, "lines_per_level": 10, "lock_delay_ms": 500, "preview_count": 4,
+       "ghost_allowed": true, "hold_allowed": true, "start_garbage_rows": 0, "garbage_interval_sec": 0,
+       "score_multiplier": 1.0, "color": "#6C8CFF"},
+      {"id": "hard", "name": "Hard", "description": "Faster gravity, fewer previews, a messy start.",
+       "gravity_multiplier": 1.5, "lines_per_level": 8, "lock_delay_ms": 400, "preview_count": 3,
+       "ghost_allowed": true, "hold_allowed": true, "start_garbage_rows": 2, "garbage_interval_sec": 0,
+       "score_multiplier": 1.5, "color": "#FFB547"},
+      {"id": "super-hard", "name": "Super Hard", "description": "No ghost, short lock delay, rising garbage.",
+       "gravity_multiplier": 2.2, "lines_per_level": 8, "lock_delay_ms": 300, "preview_count": 2,
+       "ghost_allowed": false, "hold_allowed": true, "start_garbage_rows": 4, "garbage_interval_sec": 45,
+       "score_multiplier": 2.0, "color": "#FF6B6B"},
+      {"id": "insane", "name": "Insane", "description": "One preview, no hold, no ghost. Garbage everywhere.",
+       "gravity_multiplier": 3.5, "lines_per_level": 6, "lock_delay_ms": 200, "preview_count": 1,
+       "ghost_allowed": false, "hold_allowed": false, "start_garbage_rows": 6, "garbage_interval_sec": 20,
+       "score_multiplier": 3.0, "color": "#FF3CAC"}
+    ]
+  },
+  "security": {
+    "landlock": true,
+    "seccomp": true,
+    "drop_capabilities": true,
+    "no_new_privs": true,
+    "user": "",
+    "group": "",
+    "rate_limit_per_sec": 5,
+    "rate_limit_burst": 20,
+    "session_secret_file": "",
+    "strict_require_tls": false
+  },
+  "log": {
+    "level": "info",
+    "format": "text",
+    "access_log": true
+  }
+}

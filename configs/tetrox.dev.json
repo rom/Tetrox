@@ -1,0 +1,5 @@
+{
+  "server": { "port": 8080 },
+  "storage": { "data_dir": "./data" },
+  "log": { "level": "debug", "access_log": true }
+}
