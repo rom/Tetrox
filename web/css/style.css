@@ -712,3 +712,14 @@ body.short .card { padding: 6px 8px; }
 }
 body.short .stat .label { letter-spacing: 0.03em; font-size: 8.5px; }
 body.short .card-title { letter-spacing: 0.1em; font-size: 9px; }
+
+/* Keep the corner of the language flags (flags.css) free: the top bar's
+   buttons sit left of them, and on narrow or low screens the menus too. */
+body:not(.short) .topbar { padding-right: calc(92px + env(safe-area-inset-right)); }
+body.short:has(#lang-flags:not([hidden])) .topbar { right: calc(92px + env(safe-area-inset-right)); }
+@media (max-width: 1040px) {
+  .overlay { padding: calc(50px + env(safe-area-inset-top)) 12px 12px; }
+}
+@media (max-width: 1040px) and (max-height: 560px) and (orientation: landscape) {
+  .overlay { padding: 8px 90px; }
+}

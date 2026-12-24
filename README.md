@@ -14,6 +14,8 @@ reaches the top.
 * Synthesized **sound effects** and music via Web Audio – no asset files
 * **Settings**: key rebinding, DAS/ARR, themes, colours, volumes, reduced
   motion, touch controls
+* **English and Swedish**: follows the browser, or pick a flag in the top right
+  corner
 * Modern rules: SRS rotation with wall kicks, 7-bag, hold, ghost, lock delay,
   T-spins, combos, back-to-back, perfect clears
 * Configuration via **command line** and/or **JSON config file** (port, TLS,

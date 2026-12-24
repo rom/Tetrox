@@ -7,6 +7,10 @@
 
 import { COLS, ROWS, HIDDEN, VISIBLE_ROWS, CLEAR_DELAY_MS } from './game.js';
 import { ROTATIONS } from './pieces.js';
+import { N_, locale, t as tr } from './i18n.js';
+
+// Floating label by number of rows cleared.
+const CLEARS = ['', N_('SINGLE'), N_('DOUBLE'), N_('TRIPLE'), 'TETROX!'];
 
 // ------------------------------------------------------------ colour utils
 
@@ -427,11 +431,11 @@ export class Renderer {
     }
     // Floating label
     const labels = [];
-    if (d.perfect) labels.push(['PERFECT CLEAR', '#ffffff']);
-    if (d.tspin) labels.push([`${d.tspin === 'mini' ? 'MINI ' : ''}T-SPIN${['', ' SINGLE', ' DOUBLE', ' TRIPLE'][d.lines] || ''}`, this.colorOf('T')]);
-    else if (d.lines) labels.push([['', 'SINGLE', 'DOUBLE', 'TRIPLE', 'TETROX!'][d.lines], d.lines === 4 ? this.colorOf('I') : this.theme.text]);
-    if (d.b2b) labels.push(['BACK-TO-BACK', this.theme.accent2]);
-    if (d.combo > 0) labels.push([`${d.combo} COMBO`, this.theme.accent]);
+    if (d.perfect) labels.push([tr('PERFECT CLEAR'), '#ffffff']);
+    if (d.tspin) labels.push([[d.tspin === 'mini' ? tr('MINI') : '', tr('T-SPIN'), d.lines ? tr(CLEARS[d.lines]) : ''].join(' ').trim(), this.colorOf('T')]);
+    else if (d.lines) labels.push([tr(CLEARS[d.lines]), d.lines === 4 ? this.colorOf('I') : this.theme.text]);
+    if (d.b2b) labels.push([tr('BACK-TO-BACK'), this.theme.accent2]);
+    if (d.combo > 0) labels.push([tr('{n} COMBO', { n: d.combo }), this.theme.accent]);
     const r = this.o.board.getBoundingClientRect();
     const y0 = d.rows.length ? this.cellToScreen(0, d.rows[0])[1] : r.top + r.height / 2;
     labels.forEach(([text, color], i) => {
@@ -442,7 +446,7 @@ export class Renderer {
     });
     if (d.points > 0) {
       this.texts.push({
-        text: `+${d.points.toLocaleString()}`, color: '#ffffff', x: r.left + r.width / 2,
+        text: `+${d.points.toLocaleString(locale())}`, color: '#ffffff', x: r.left + r.width / 2,
         y: y0 + labels.length * this.cell * 0.9, t: 0, max: 1.2, size: this.cell * 0.6,
       });
     }
@@ -702,7 +706,7 @@ export class Renderer {
       ctx.font = `600 ${Math.round(h.strip ? h.s * 0.8 : c * 0.4 * h.k)}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('OFF', W / 2, H / 2);
+      ctx.fillText(tr('OFF'), W / 2, H / 2);
       return;
     }
     if (!game.holdType) return;

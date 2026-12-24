@@ -10,6 +10,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/flags.css">
   <link rel="modulepreload" href="js/game.js">
   <link rel="modulepreload" href="js/renderer.js">
   <link rel="modulepreload" href="js/audio.js">
@@ -19,7 +20,7 @@
 
   <div id="app" class="app">
     <header class="topbar">
-      <div class="brand" aria-label="Tetrox"><span class="logo-mini" aria-hidden="true"></span><span class="brand-text" id="brand-title">TETROX</span></div>
+      <div class="brand" aria-label="Tetrox" translate="no"><span class="logo-mini" aria-hidden="true"></span><span class="brand-text" id="brand-title">TETROX</span></div>
       <div class="topbar-actions">
         <button class="icon-btn" id="btn-music" type="button" title="Toggle music (M)" aria-label="Toggle music">♪</button>
         <button class="icon-btn" id="btn-fullscreen" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
@@ -85,7 +86,7 @@
   <div id="overlay" class="overlay">
     <!-- Title / main menu -->
     <section class="screen" id="screen-title">
-      <h1 class="logo" id="logo" aria-label="Tetrox"></h1>
+      <h1 class="logo" id="logo" aria-label="Tetrox" translate="no"></h1>
       <p class="tagline">Stack. Clear. Survive.</p>
       <p class="motd" id="motd" hidden></p>
       <div class="difficulty-grid" id="difficulty-grid" role="radiogroup" aria-label="Difficulty"></div>
@@ -213,7 +214,7 @@
     <section class="screen screen-wide" id="screen-help" hidden>
       <h2 class="screen-title">How to play</h2>
       <div class="help">
-        <p>Pieces fall into the well. Move and rotate them so they form complete horizontal rows.
+        <p data-i18n>Pieces fall into the well. Move and rotate them so they form complete horizontal rows.
           A full row disappears and earns points. Clear several rows at once for a bigger bonus –
           four rows at once is a <strong>TETROX</strong>! The game ends when the stack reaches the top.</p>
         <ul>
@@ -239,7 +240,7 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <noscript><p class="noscript">Tetrox needs JavaScript.</p></noscript>
+  <noscript><p class="noscript">Tetrox needs JavaScript. · <span lang="sv">Tetrox kräver JavaScript.</span></p></noscript>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
