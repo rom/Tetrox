@@ -11,6 +11,8 @@ import {
   ACTIONS, BACKGROUNDS, BLOCK_STYLES, THEMES, keyLabel, loadSettings, resetSettings, resolveTheme, saveSettings,
 } from './settings.js';
 import { PIECE_TYPES } from './pieces.js';
+import { liveText, locale, onLang, pickLang, setLang, t as tr } from './i18n.js';
+import { mountFlags, showFlags } from './flags.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,7 +32,10 @@ const app = {
   best: {}, // difficulty -> best score
   scoresTab: null,
   lastRank: 0,
+  overScores: null, // what is shown under the final score
 };
+
+setLang(pickLang(app.settings.lang)); // before the page is filled in
 
 const audio = new AudioEngine({ totalLevels: 30 });
 const bg = new Background($('bg'));
@@ -53,7 +58,7 @@ function fmtTime(ms) {
 }
 
 function fmtNum(n) {
-  return Math.round(n).toLocaleString();
+  return Math.round(n).toLocaleString(locale());
 }
 
 let toastTimer = 0;
@@ -89,6 +94,7 @@ function persist() {
 // ------------------------------------------------------------- screens
 
 function showScreen(name, push = true) {
+  showFlags(true);
   if (push && app.screen && app.screen !== name) app.screenStack.push(app.screen);
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== `screen-${name}`;
   $('overlay').classList.remove('hidden');
@@ -113,6 +119,26 @@ function hideOverlay() {
   for (const s of document.querySelectorAll('.screen')) s.hidden = true;
   app.screen = null;
   app.screenStack = [];
+  updateFlags();
+}
+
+/** The flags stay beside the top bar, except where that floats over the game. */
+function updateFlags() {
+  showFlags(!!app.screen || !document.body.classList.contains('short'));
+}
+
+/** Everything the page shows that setLang() cannot translate by itself. */
+function relabel() {
+  buildDifficulties();
+  $('stat-diff').textContent = tr(app.difficulty.name);
+  buildScoreTabs();
+  updateVersionNote();
+  updateBest();
+  $('song-title').textContent = songName(app.game ? app.game.level : app.startLevel);
+  if (app.screen === 'scores') loadScoresScreen(app.scoresTab);
+  if (app.screen === 'settings') buildSettings();
+  if (app.screen === 'help') buildKeysHelp();
+  if (app.screen === 'over') buildFinalStats();
 }
 
 // ---------------------------------------------------------------- layout
@@ -151,6 +177,7 @@ function layout() {
   const short = side && H < 560;
   body.classList.toggle('touch-side', side);
   body.classList.toggle('short', short);
+  updateFlags();
 
   // Thumb-cluster button size and the width each cluster reserves.
   const tb = side ? Math.round(Math.max(46, Math.min(66, H * 0.13, W * 0.055))) : 54;
@@ -258,9 +285,9 @@ function buildDifficulties() {
       type: 'button', class: 'diff-card', role: 'radio', 'aria-checked': String(d.id === app.difficulty.id),
       onclick: () => selectDifficulty(d.id, true),
     },
-    el('span', { class: 'name', text: d.name }),
-    el('span', { class: 'desc', text: d.description || '' }),
-    el('span', { class: 'mult', text: `×${d.score_multiplier}` }));
+    el('span', { class: 'name', text: tr(d.name) }),
+    el('span', { class: 'desc', text: tr(d.description || '') }),
+    el('span', { class: 'mult', text: `×${d.score_multiplier.toLocaleString(locale())}` }));
     card.style.setProperty('--dc', d.color || 'var(--accent)');
     card.dataset.id = d.id;
     grid.append(card);
@@ -273,7 +300,7 @@ function selectDifficulty(id, sound) {
   persist();
   for (const c of document.querySelectorAll('.diff-card')) c.setAttribute('aria-checked', String(c.dataset.id === id));
   const badge = $('stat-diff');
-  badge.textContent = app.difficulty.name;
+  badge.textContent = tr(app.difficulty.name);
   badge.style.color = app.difficulty.color || '';
   if (sound) audio.sfx('select');
   refreshBest();
@@ -372,7 +399,7 @@ function onGameEvent(type, d) {
       setLevelMusic(d.level);
       bg.configure(d.level, app.theme, app.settings.background);
       bg.kick(1);
-      showBanner(`LEVEL ${d.level}`, app.settings.showSongTitle ? `♫ ${songName(d.level)}` : '');
+      showBanner(tr('LEVEL {n}', { n: d.level }), app.settings.showSongTitle ? `♫ ${songName(d.level)}` : '');
       break;
     case 'garbage':
       audio.sfx('garbage');
@@ -388,9 +415,9 @@ function onGameEvent(type, d) {
 function songName(level) {
   try {
     const s = audio.describeSong(level);
-    return s.name || s.title || `Level ${level}`;
+    return tr('{title} in {key} {scale}', { title: s.title, key: s.key, scale: tr(s.scale) });
   } catch {
-    return `Level ${level}`;
+    return tr('Level {n}', { n: level });
   }
 }
 
@@ -448,7 +475,7 @@ async function startGame() {
   const steps = app.settings.reducedMotion ? ['GO'] : ['3', '2', '1', 'GO'];
   for (const s of steps) {
     if (serial !== gameSerial) return;
-    cd.replaceChildren(el('span', { text: s }));
+    cd.replaceChildren(el('span', { text: s === 'GO' ? tr('GO') : s }));
     cd.classList.remove('tick');
     void cd.offsetWidth;
     cd.classList.add('tick');
@@ -459,7 +486,7 @@ async function startGame() {
   if (serial !== gameSerial) return;
   app.game.start();
   app.mode = 'playing';
-  showBanner(`LEVEL ${app.startLevel}`, app.settings.showSongTitle ? `♫ ${songName(app.startLevel)}` : '');
+  showBanner(tr('LEVEL {n}', { n: app.startLevel }), app.settings.showSongTitle ? `♫ ${songName(app.startLevel)}` : '');
 }
 
 function pauseGame() {
@@ -501,20 +528,11 @@ async function onGameOver() {
   await sleep(1400);
   if (serial !== gameSerial) return;
 
-  $('final-score').textContent = fmtNum(g.score);
-  const stats = $('final-stats');
-  stats.replaceChildren();
-  const items = [
-    ['Level', g.level], ['Lines', g.lines], ['Time', fmtTime(g.timeMs)], ['Pieces', g.stats.pieces],
-    ['Tetrox', g.stats.quads], ['T-Spins', g.stats.tspins], ['Max combo', Math.max(0, g.stats.maxCombo)],
-    ['PPS', (g.stats.pieces / Math.max(1, g.timeMs / 1000)).toFixed(2)],
-  ];
-  for (const [k, v] of items) stats.append(el('div', {}, el('span', { text: k }), el('strong', { text: String(v) })));
-
+  app.overScores = null;
+  buildFinalStats();
   const form = $('name-form');
   form.hidden = true;
-  $('name-msg').textContent = '';
-  $('over-scores').replaceChildren();
+  liveText($('name-msg'), null);
   showScreen('over', false);
   app.screenStack = [];
 
@@ -537,11 +555,30 @@ async function onGameOver() {
     inp.select();
     audio.sfx('highscore');
   } else if (qualifies && !app.online) {
-    $('over-scores').append(el('p', { class: 'hint', text: 'Server unreachable – high scores cannot be saved in offline mode.' }));
+    app.overScores = { offline: true };
   }
-  if (list.length) $('over-scores').append(scoresTable(list, 0, true));
+  if (list.length) app.overScores = { list, rank: 0 };
+  buildFinalStats();
   if (!form.hidden) return;
   $('btn-again').focus();
+}
+
+/** The numbers and the score table on the game over screen. */
+function buildFinalStats() {
+  const g = app.game;
+  if (!g) return;
+  $('final-score').textContent = fmtNum(g.score);
+  const items = [
+    [tr('Level'), g.level], [tr('Lines'), g.lines], [tr('Time'), fmtTime(g.timeMs)], [tr('Pieces'), g.stats.pieces],
+    ['Tetrox', g.stats.quads], [tr('T-Spins'), g.stats.tspins], [tr('Max combo'), Math.max(0, g.stats.maxCombo)],
+    [tr('PPS'), (g.stats.pieces / Math.max(1, g.timeMs / 1000)).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
+  ];
+  $('final-stats').replaceChildren(
+    ...items.map(([k, v]) => el('div', {}, el('span', { text: k }), el('strong', { text: String(v) }))));
+  const o = app.overScores;
+  $('over-scores').replaceChildren(...(!o ? [] : o.offline
+    ? [el('p', { class: 'hint', text: tr('Server unreachable – high scores cannot be saved in offline mode.') })]
+    : [scoresTable(o.list, o.rank, true)]));
 }
 
 async function submitScore(ev) {
@@ -560,12 +597,13 @@ async function submitScore(ev) {
     $('name-form').hidden = true;
     app.lastRank = r.rank;
     if (r.scores.length) app.best[app.difficulty.id] = r.scores[0].score;
-    $('over-scores').replaceChildren(scoresTable(r.scores, r.rank, true));
-    toast(r.rank ? `You placed #${r.rank}!` : 'Score saved.');
+    app.overScores = { list: r.scores, rank: r.rank };
+    buildFinalStats();
+    toast(r.rank ? tr('You placed #{n}!', { n: r.rank }) : tr('Score saved.'));
     audio.sfx('select');
     $('btn-again').focus();
   } catch (e) {
-    $('name-msg').textContent = `Could not save score: ${e.message}`;
+    liveText($('name-msg'), () => tr('Could not save score: {error}', { error: tr(e.message) }));
   } finally {
     $('btn-submit').disabled = false;
   }
@@ -577,8 +615,8 @@ function scoresTable(list, highlight, compact) {
   const table = el('table', { class: 'scores' });
   if (compact) {
     table.append(el('thead', {}, el('tr', {},
-      el('th', { text: '#' }), el('th', { text: 'Name' }), el('th', { class: 'num', text: 'Score' }),
-      el('th', { class: 'num', text: 'Level' }))));
+      el('th', { text: '#' }), el('th', { text: tr('Name') }), el('th', { class: 'num', text: tr('Score') }),
+      el('th', { class: 'num', text: tr('Level') }))));
   }
   const body = el('tbody');
   fillScores(body, list, highlight, compact);
@@ -589,7 +627,7 @@ function scoresTable(list, highlight, compact) {
 function fillScores(body, list, highlight, compact) {
   body.replaceChildren();
   if (!list.length) {
-    body.append(el('tr', { class: 'empty' }, el('td', { colspan: '7', text: 'No scores yet – be the first!' })));
+    body.append(el('tr', { class: 'empty' }, el('td', { colspan: '7', text: tr('No scores yet – be the first!') })));
     return;
   }
   list.forEach((s, i) => {
@@ -603,7 +641,7 @@ function fillScores(body, list, highlight, compact) {
         el('td', { class: 'num', text: String(s.lines) }),
         el('td', { class: 'num', text: String(s.level) }),
         el('td', { class: 'num hide-xs', text: fmtTime(s.duration_ms) }),
-        el('td', { class: 'hide-sm', text: new Date(s.date).toLocaleDateString() }),
+        el('td', { class: 'hide-sm', text: new Date(s.date).toLocaleDateString(locale()) }),
       );
     } else tr.append(el('td', { class: 'num', text: String(s.level) }));
     body.append(tr);
@@ -613,7 +651,7 @@ function fillScores(body, list, highlight, compact) {
 function buildScoreTabs() {
   const tabs = $('score-tabs');
   tabs.replaceChildren();
-  const all = [...app.cfg.difficulties.map((d) => [d.id, d.name]), ['all', 'All']];
+  const all = [...app.cfg.difficulties.map((d) => [d.id, tr(d.name)]), ['all', tr('All')]];
   for (const [id, name] of all) {
     tabs.append(el('button', {
       type: 'button', class: 'tab', role: 'tab', dataset: { id },
@@ -627,7 +665,7 @@ async function loadScoresScreen(id) {
   for (const t of $('score-tabs').children) t.classList.toggle('active', t.dataset.id === id);
   const body = $('scores-body');
   if (!app.online) {
-    body.replaceChildren(el('tr', { class: 'empty' }, el('td', { colspan: '7', text: 'Server unreachable – offline mode.' })));
+    body.replaceChildren(el('tr', { class: 'empty' }, el('td', { colspan: '7', text: tr('Server unreachable – offline mode.') })));
     return;
   }
   try {
@@ -635,7 +673,7 @@ async function loadScoresScreen(id) {
     if (app.scoresTab !== id) return;
     fillScores(body, r.scores, id === app.difficulty.id ? app.lastRank : 0, false);
   } catch (e) {
-    body.replaceChildren(el('tr', { class: 'empty' }, el('td', { colspan: '7', text: `Could not load scores: ${e.message}` })));
+    body.replaceChildren(el('tr', { class: 'empty' }, el('td', { colspan: '7', text: tr('Could not load scores: {error}', { error: tr(e.message) }) })));
   }
 }
 
@@ -651,17 +689,17 @@ function buildKeymap() {
     for (const c of codes) if (c) used.set(c, (used.get(c) || 0) + 1);
   }
   for (const a of ACTIONS) {
-    km.append(el('span', { class: 'action', text: a.label }));
+    km.append(el('span', { class: 'action', text: tr(a.label) }));
     for (let slot = 0; slot < 2; slot++) {
       const code = app.settings.keys[a.id]?.[slot] || '';
       const btn = el('button', {
-        type: 'button', class: 'key-slot', text: keyLabel(code), title: 'Click, then press a key (Backspace clears)',
+        type: 'button', class: 'key-slot', text: keyLabel(code), title: tr('Click, then press a key (Backspace clears)'),
       });
       if (code && used.get(code) > 1) btn.classList.add('conflict');
       btn.addEventListener('click', () => {
         for (const b of km.querySelectorAll('.listening')) b.classList.remove('listening');
         btn.classList.add('listening');
-        btn.textContent = 'press a key…';
+        btn.textContent = tr('press a key…');
         input.captureNext((newCode) => {
           const keys = app.settings.keys;
           if (newCode === 'Backspace' || newCode === 'Delete') {
@@ -713,7 +751,7 @@ function bindCheck(id, key, after) {
 function fillSelect(id, options, value, onChange) {
   const sel = $(id);
   sel.replaceChildren();
-  for (const [v, label] of Object.entries(options)) sel.append(el('option', { value: v, text: label }));
+  for (const [v, label] of Object.entries(options)) sel.append(el('option', { value: v, text: tr(label) }));
   sel.value = value;
   if (!settingsBound) sel.addEventListener('change', () => onChange(sel.value));
 }
@@ -723,7 +761,7 @@ function buildColors() {
   box.replaceChildren();
   const base = THEMES[app.settings.theme] || THEMES.neon;
   for (const t of PIECE_TYPES) {
-    const inp = el('input', { type: 'color', value: app.theme.pieces[t], 'aria-label': `Colour of ${t} piece` });
+    const inp = el('input', { type: 'color', value: app.theme.pieces[t], 'aria-label': tr('Colour of the {piece} piece', { piece: t }) });
     inp.addEventListener('input', () => {
       app.settings.customColors = { ...app.settings.customColors, [t]: inp.value };
       persist();
@@ -732,7 +770,7 @@ function buildColors() {
     box.append(el('label', { class: 'color-item' }, inp, el('span', { text: t })));
   }
   box.append(el('button', {
-    type: 'button', class: 'btn', text: 'Reset colours',
+    type: 'button', class: 'btn', text: tr('Reset colours'),
     onclick: () => {
       app.settings.customColors = {};
       persist();
@@ -747,11 +785,11 @@ function buildSettings() {
   const s = app.settings;
   buildKeymap();
   bindRange('set-das', 'das-out', () => s.das, (v) => (s.das = v), (v) => `${v} ms`);
-  bindRange('set-arr', 'arr-out', () => s.arr, (v) => (s.arr = v), (v) => (v === 0 ? 'instant' : `${v} ms`));
+  bindRange('set-arr', 'arr-out', () => s.arr, (v) => (s.arr = v), (v) => (v === 0 ? tr('instant') : `${v} ms`));
   bindRange('set-sdf', 'sdf-out', () => s.softDropFactor, (v) => {
     s.softDropFactor = v;
     if (app.game) app.game.softDropFactor = v;
-  }, (v) => (v === 0 ? 'instant' : `${v}×`));
+  }, (v) => (v === 0 ? tr('instant') : `${v}×`));
   const pct = (v) => `${Math.round(v)}%`;
   bindRange('vol-master', 'vol-master-out', () => s.masterVolume * 100, (v) => { s.masterVolume = v / 100; audio.setMasterVolume(s.masterVolume); }, pct);
   bindRange('vol-music', 'vol-music-out', () => s.musicVolume * 100, (v) => { s.musicVolume = v / 100; audio.setMusicVolume(s.musicVolume); }, pct);
@@ -784,15 +822,16 @@ function buildSettings() {
       audio.sfx('clear', { lines: 4, combo: 0, b2b: false, tspin: false });
     });
     $('btn-reset-settings').addEventListener('click', () => {
-      const keepName = app.settings.playerName;
+      const { playerName, lang } = app.settings;
       app.settings = resetSettings();
-      app.settings.playerName = keepName;
+      app.settings.playerName = playerName;
+      app.settings.lang = lang;
       app.settings.difficulty = app.difficulty.id;
       persist();
       applySettings();
       settingsBound = true;
       buildSettings();
-      toast('Settings reset to defaults');
+      toast(tr('Settings reset to defaults'));
     });
     for (const tab of $('settings-tabs').children) {
       tab.addEventListener('click', () => {
@@ -810,7 +849,7 @@ function buildKeysHelp() {
   box.replaceChildren();
   for (const a of ACTIONS) {
     const keys = app.settings.keys[a.id].filter(Boolean);
-    const row = el('div', {}, `${a.label}: `);
+    const row = el('div', {}, `${tr(a.label)}: `);
     keys.forEach((k, i) => {
       if (i) row.append(' / ');
       row.append(el('kbd', { text: keyLabel(k) }));
@@ -824,7 +863,7 @@ function toggleMusic() {
   persist();
   applySettings();
   if (app.settings.music && app.game && app.mode !== 'over') setLevelMusic(app.game.level);
-  toast(app.settings.music ? 'Music on' : 'Music off', 1200);
+  toast(app.settings.music ? tr('Music on') : tr('Music off'), 1200);
 }
 
 // ------------------------------------------------------------------ HUD
@@ -916,7 +955,7 @@ function bindUi() {
   $('btn-music').addEventListener('click', () => { audio.unlock(); toggleMusic(); });
   $('btn-fullscreen').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => toast('Fullscreen not available'));
+    else document.documentElement.requestFullscreen?.().catch(() => toast(tr('Fullscreen not available')));
   });
   for (const b of document.querySelectorAll('[data-screen]')) {
     b.addEventListener('click', () => { audio.unlock(); audio.sfx('menu'); showScreen(b.dataset.screen); });
@@ -963,18 +1002,22 @@ function bindUi() {
   input.bindTouch($('touch'));
 }
 
+function updateVersionNote() {
+  $('version-note').textContent = `${tr('{n} levels', { n: app.cfg.levels })} · v${app.cfg.version}`;
+}
+
 async function init() {
   try {
     app.cfg = await api.config();
     app.online = true;
   } catch (e) {
     console.warn('server unreachable, offline mode', e);
-    toast('Server unreachable – playing offline');
+    toast(tr('Server unreachable – playing offline'));
   }
   document.title = app.cfg.title || 'Tetrox';
   $('brand-title').textContent = (app.cfg.title || 'Tetrox').toUpperCase();
   $('top-n').textContent = String(app.cfg.top_n);
-  $('version-note').textContent = `${app.cfg.levels} levels · v${app.cfg.version}`;
+  updateVersionNote();
   if (app.cfg.motd) {
     $('motd').textContent = app.cfg.motd;
     $('motd').hidden = false;
@@ -990,6 +1033,11 @@ async function init() {
   buildScoreTabs();
   $('song-title').textContent = songName(app.startLevel);
   showScreen('title', false);
+  mountFlags((code) => {
+    app.settings.lang = code;
+    persist();
+  });
+  onLang(relabel);
   requestAnimationFrame(frame);
 }
 

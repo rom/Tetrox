@@ -25,6 +25,8 @@
 // Every public method is wrapped in try/catch: audio problems must never
 // break the game.
 
+import { N_ } from './i18n.js';
+
 const DEFAULT_TOTAL_LEVELS = 30;
 const LOOKAHEAD_SEC = 0.15; // how far ahead notes are scheduled
 const TICK_MS = 25; // scheduler tick
@@ -90,15 +92,15 @@ function makeRandom(seed) {
 // melody (pentatonic flavours). `avoid` lists degrees whose triads are
 // diminished/augmented, which we keep out of progressions.
 const SCALES = [
-  { name: 'major', harm: [0, 2, 4, 5, 7, 9, 11], avoid: [6] },
-  { name: 'natural minor', harm: [0, 2, 3, 5, 7, 8, 10], avoid: [1] },
-  { name: 'dorian', harm: [0, 2, 3, 5, 7, 9, 10], avoid: [5] },
-  { name: 'phrygian', harm: [0, 1, 3, 5, 7, 8, 10], avoid: [4] },
-  { name: 'lydian', harm: [0, 2, 4, 6, 7, 9, 11], avoid: [3] },
-  { name: 'mixolydian', harm: [0, 2, 4, 5, 7, 9, 10], avoid: [2] },
-  { name: 'harmonic minor', harm: [0, 2, 3, 5, 7, 8, 11], avoid: [1, 2, 6] },
-  { name: 'major pentatonic', harm: [0, 2, 4, 5, 7, 9, 11], mel: [0, 2, 4, 7, 9], avoid: [6] },
-  { name: 'minor pentatonic', harm: [0, 2, 3, 5, 7, 8, 10], mel: [0, 3, 5, 7, 10], avoid: [1] },
+  { name: N_('major'), harm: [0, 2, 4, 5, 7, 9, 11], avoid: [6] },
+  { name: N_('natural minor'), harm: [0, 2, 3, 5, 7, 8, 10], avoid: [1] },
+  { name: N_('dorian'), harm: [0, 2, 3, 5, 7, 9, 10], avoid: [5] },
+  { name: N_('phrygian'), harm: [0, 1, 3, 5, 7, 8, 10], avoid: [4] },
+  { name: N_('lydian'), harm: [0, 2, 4, 6, 7, 9, 11], avoid: [3] },
+  { name: N_('mixolydian'), harm: [0, 2, 4, 5, 7, 9, 10], avoid: [2] },
+  { name: N_('harmonic minor'), harm: [0, 2, 3, 5, 7, 8, 11], avoid: [1, 2, 6] },
+  { name: N_('major pentatonic'), harm: [0, 2, 4, 5, 7, 9, 11], mel: [0, 2, 4, 7, 9], avoid: [6] },
+  { name: N_('minor pentatonic'), harm: [0, 2, 3, 5, 7, 8, 10], mel: [0, 3, 5, 7, 10], avoid: [1] },
 ];
 
 // Chord progressions as 0-based scale degrees, one chord per bar.
